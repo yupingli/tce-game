@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Make–Buy Continuum (TCE) Game</title>
+  <style>
+    :root { --bg:#0b1220; --card:#121b2f; --muted:#9fb0d0; --text:#e8eefc; --accent:#7aa2ff; --good:#4ade80; --mid:#fbbf24; --bad:#fb7185; }
+    body{ margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background:var(--bg); color:var(--text); }
+    header{ padding:18px 16px; border-bottom:1px solid rgba(255,255,255,.08); display:flex; gap:12px; align-items:center; justify-content:space-between;}
+    h1{ font-size:16px; margin:0; letter-spacing:.2px; font-weight:700; }
+    .wrap{ max-width:1100px; margin:0 auto; padding:16px; }
+    .grid{ display:grid; gap:12px; grid-template-columns: 1.1fr .9fr; }
+    @media (max-width: 960px){ .grid{ grid-template-columns:1fr; } }
+    .card{ background:var(--card); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:14px; }
+    .row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    label{ font-size:12px; color:var(--muted); display:block; margin-bottom:6px; }
+    input, select, textarea, button{
+      border-radius:10px; border:1px solid rgba(255,255,255,.14);
+      background:#0f1730; color:var(--text);
+      padding:10px 10px; font-size:14px;
+    }
+    textarea{ width:100%; min-height:64px; resize:vertical; }
+    button{ cursor:pointer; font-weight:650; }
+    button.primary{ background: linear-gradient(135deg, rgba(122,162,255,.95), rgba(122,162,255,.55)); border:0; }
+    button.ghost{ background:transparent; }
+    .pill{ font-size:12px; padding:5px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.14); color:var(--muted); }
+    .kpi{ display:grid; grid-template-columns: repeat(3,1fr); gap:10px; }
+    .kpi > div{ background:#0f1730; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:10px; }
+    .kpi .big{ font-size:22px; font-weight:800; margin-top:2px;}
+    .muted{ color:var(--muted); }
+    .title{ font-weight:800; margin:0 0 6px 0; }
+    .small{ font-size:12px; color:var(--muted); }
+    .hr{ height:1px; background:rgba(255,255,255,.08); margin:12px 0; }
+    .tag{ display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; background:#0f1730; border:1px solid rgba(255,255,255,.08); font-size:12px; color:var(--muted); margin:3px 6px 3px 0;}
+    .good{ color:var(--good); } .mid{ color:var(--mid); } .bad{ color:var(--bad); }
+    table{ width:100%; border-collapse:collapse; font-size:13px; }
+    th, td{ padding:8px; border-bottom:1px solid rgba(255,255,255,.08); text-align:left; vertical-align:top; }
+    th{ color:var(--muted); font-weight:700; font-size:12px; }
+    .mono{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .right{ text-align:right; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Make–Buy Continuum Game (TCE + Organizational Trade-offs)</h1>
+  <div class="row">
+    <span class="pill" id="modePill">Student Mode</span>
+    <button class="ghost" id="toggleModeBtn">Instructor Mode</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <!-- LEFT: Play -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <p class="title">Play</p>
+          <div class="small">Choose a governance mode each round. Outcomes reflect both market failures and internal organizational costs.</div>
+        </div>
+        <div class="pill mono" id="scenarioStatus">No scenario loaded</div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="row">
+        <div style="flex:1; min-width:220px;">
+          <label>Group name</label>
+          <input id="groupName" placeholder="e.g., Group 3" style="width:100%;" />
+        </div>
+        <div style="flex:1; min-width:220px;">
+          <label>Scenario code (paste from instructor)</label>
+          <input id="scenarioCode" placeholder="Paste code here" style="width:100%;" />
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button class="primary" id="loadScenarioBtn">Load</button>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="row" style="align-items:flex-end;">
+        <div style="flex:1; min-width:320px;">
+          <label>Governance choice (Make–Buy continuum)</label>
+          <select id="choice" style="width:100%;">
+            <option value="BUY">BUY (arm’s-length market)</option>
+            <option value="STC">Short-term contract</option>
+            <option value="LTC">Long-term contract (licensing/franchising)</option>
+            <option value="SA">Strategic alliance (non-equity)</option>
+            <option value="EA">Equity alliance</option>
+            <option value="JV">Joint venture</option>
+            <option value="MAKE">MAKE (parent–subsidiary integration)</option>
+          </select>
+        </div>
+        <div>
+          <label>Round</label>
+          <div class="pill mono" id="roundLabel">—</div>
+        </div>
+        <div>
+          <button class="primary" id="playRoundBtn" disabled>Play round</button>
+        </div>
+        <div>
+          <button id="resetBtn" disabled>Reset</button>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="kpi">
+        <div>
+          <div class="small">Total score</div>
+          <div class="big" id="totalScore">—</div>
+          <div class="small muted">Higher is better (relative performance).</div>
+        </div>
+        <div>
+          <div class="small">This round</div>
+          <div class="big" id="roundScore">—</div>
+          <div class="small muted">Net effect: external + internal.</div>
+        </div>
+        <div>
+          <div class="small">Main diagnosis</div>
+          <div class="big" style="font-size:14px; line-height:1.25;" id="diagnosis">—</div>
+          <div class="small muted">Why your choice performed this way.</div>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div>
+        <p class="title">Current environment (randomized, same for all groups)</p>
+        <div id="envTags"></div>
+      </div>
+
+      <div class="hr"></div>
+
+      <p class="title">Round history</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Round</th>
+            <th>Choice</th>
+            <th>Environment</th>
+            <th class="right">External</th>
+            <th class="right">Internal</th>
+            <th class="right">Net</th>
+          </tr>
+        </thead>
+        <tbody id="history"></tbody>
+      </table>
+
+      <div class="row" style="margin-top:10px;">
+        <button id="exportBtn" disabled>Export CSV</button>
+        <span class="small muted">Tip: You can collect group CSVs or ask for screenshots of the history table.</span>
+      </div>
+    </div>
+
+    <!-- RIGHT: Instructor -->
+    <div class="card" id="instructorCard" style="display:none;">
+      <p class="title">Instructor Mode</p>
+      <div class="small">Generate a scenario so every group faces identical random conditions. Share the scenario code.</div>
+
+      <div class="hr"></div>
+
+      <div class="row">
+        <div style="flex:1; min-width:180px;">
+          <label>Industry context</label>
+          <select id="context">
+            <option value="EV">EV Batteries</option>
+            <option value="RETAIL">Retail Fulfillment / Last-mile</option>
+            <option value="MEDIA">Streaming Content Production</option>
+            <option value="FASHION">Fast Fashion (design→make→distribute)</option>
+          </select>
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label>Rounds</label>
+          <input id="rounds" type="number" min="1" max="8" value="3" style="width:100%;" />
+        </div>
+        <div style="flex:1; min-width:140px;">
+          <label>Seed (optional)</label>
+          <input id="seed" placeholder="Leave blank for random" style="width:100%;" />
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button class="primary" id="genBtn">Generate</button>
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <label>Scenario code (share with students)</label>
+      <textarea id="outCode" class="mono" readonly></textarea>
+
+      <div class="row" style="justify-content:space-between;">
+        <div class="small muted">
+          You can paste this code in your LMS/Zoom chat. Students load it to synchronize the environment.
+        </div>
+        <button id="copyBtn">Copy</button>
+      </div>
+
+      <div class="hr"></div>
+
+      <p class="title">What the model rewards / penalizes</p>
+      <div class="small">
+        <div class="tag"><span class="good">✅</span> Integration helps when asset specificity + opportunism/hold-up are high</div>
+        <div class="tag"><span class="bad">❌</span> Integration hurts under high uncertainty (rigidity, sunk-cost bias)</div>
+        <div class="tag"><span class="mid">⚠️</span> Hybrids (alliances/JVs) balance control and flexibility but add coordination costs</div>
+        <div class="tag"><span class="bad">❌</span> Internal suppliers may have weaker incentives (cost creep, quality shading)</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/** ---------- RNG (deterministic with seed) ---------- */
+function xmur3(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return function() {
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16;
+    return h >>> 0;
+  };
+}
+function mulberry32(a) {
+  return function() {
+    let t = a += 0x6D2B79F5;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function pick(rng, arr){ return arr[Math.floor(rng()*arr.length)]; }
+function b64encode(obj){
+  return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+}
+function b64decode(s){
+  return JSON.parse(decodeURIComponent(escape(atob(s))));
+}
+
+/** ---------- Governance options along continuum ---------- */
+const GOV = {
+  BUY:  {name:"BUY", integ:0, coord:0, fixed:0, flex:3, incentive:3},
+  STC:  {name:"Short-term contract", integ:1, coord:1, fixed:0, flex:3, incentive:3},
+  LTC:  {name:"Long-term contract", integ:2, coord:2, fixed:1, flex:2, incentive:2},
+  SA:   {name:"Strategic alliance", integ:3, coord:3, fixed:1, flex:2, incentive:2},
+  EA:   {name:"Equity alliance", integ:4, coord:3, fixed:2, flex:2, incentive:2},
+  JV:   {name:"Joint venture", integ:5, coord:4, fixed:2, flex:1, incentive:1},
+  MAKE: {name:"MAKE (integration)", integ:6, coord:5, fixed:3, flex:0, incentive:0}
+};
+
+/** ---------- Scenario generation ---------- */
+function generateScenario({context, rounds, seedStr}){
+  const seed = seedStr && seedStr.trim() ? seedStr.trim() : String(Math.floor(Math.random()*1e9));
+  const seedFn = xmur3(context + "|" + seed);
+  const rng = mulberry32(seedFn());
+
+  const envPerRound = [];
+  for(let r=1; r<=rounds; r++){
+    // Environmental factors
+    const assetSpecificity = pick(rng, ["LOW","HIGH"]);
+    const uncertainty = pick(rng, ["LOW","HIGH"]);
+    const frequency = pick(rng, ["LOW","HIGH"]);
+
+    // Behavioral assumptions
+    const opportunism = pick(rng, ["LOW","HIGH"]);
+    const boundedRationality = pick(rng, ["LOW","HIGH"]);
+
+    // Extra shocks (benefits/risks)
+    const shock = pick(rng, shockDeckForContext(context));
+
+    envPerRound.push({
+      round:r,
+      assetSpecificity,
+      uncertainty,
+      frequency,
+      opportunism,
+      boundedRationality,
+      shock
+    });
+  }
+
+  return { version:1, context, rounds, seed, envPerRound };
+}
+
+function shockDeckForContext(ctx){
+  const common = [
+    {type:"BENEFIT", title:"Supplier price spike", note:"Input prices rise unexpectedly."},
+    {type:"BENEFIT", title:"Quality failure hits brand", note:"A quality issue becomes public."},
+    {type:"BENEFIT", title:"Scheduling bottleneck", note:"Delays reduce market share."},
+    {type:"RISK", title:"Demand drop", note:"Demand falls sharply; fixed costs hurt."},
+    {type:"RISK", title:"Tech discontinuity", note:"New tech may obsolete assets."},
+    {type:"RISK", title:"Antitrust scrutiny", note:"Vertical foreclosure concerns rise."},
+  ];
+  const ctxSpecific = {
+    EV: [
+      {type:"BENEFIT", title:"Critical mineral shortage", note:"Securing supply matters."},
+      {type:"RISK", title:"Battery chemistry shift", note:"Solid-state timeline accelerates."},
+    ],
+    RETAIL: [
+      {type:"BENEFIT", title:"Carrier capacity crunch", note:"Last-mile capacity is scarce."},
+      {type:"RISK", title:"Labor cost surge", note:"Warehousing & delivery wages rise."},
+    ],
+    MEDIA: [
+      {type:"BENEFIT", title:"Hit content opportunity", note:"Owning IP increases bargaining power."},
+      {type:"RISK", title:"Taste uncertainty spikes", note:"Demand becomes unpredictable."},
+    ],
+    FASHION: [
+      {type:"BENEFIT", title:"Fast trend cycle", note:"Speed-to-market becomes crucial."},
+      {type:"RISK", title:"Inventory obsolescence", note:"Unsold stock becomes a big loss."},
+    ]
+  };
+  return common.concat(ctxSpecific[ctx] || []);
+}
+
+/** ---------- Scoring model (external + internal) ---------- */
+function scoreRound(choiceKey, env){
+  const g = GOV[choiceKey];
+
+  // External fit: market failures (asset specificity + opportunism + bounded rationality) favor integration/hybrids
+  let external = 0;
+
+  // Asset specificity: favors more integration
+  if(env.assetSpecificity === "HIGH") external += (g.integ >= 4 ? 8 : g.integ >= 2 ? 3 : -6);
+  else external += (g.integ <= 2 ? 3 : g.integ >= 5 ? -2 : 1);
+
+  // Opportunism: favors integration/higher control
+  if(env.opportunism === "HIGH") external += (g.integ >= 5 ? 6 : g.integ >= 3 ? 2 : -5);
+  else external += (g.integ <= 2 ? 2 : 0);
+
+  // Bounded rationality: incomplete contracts hurt contracts more than ownership
+  if(env.boundedRationality === "HIGH") external += (choiceKey === "BUY" || choiceKey === "STC" || choiceKey === "LTC" ? -4 : 2);
+
+  // Frequency: repeated transactions favor governance with higher fixed costs
+  if(env.frequency === "HIGH") external += (g.fixed >= 2 ? 4 : g.fixed === 1 ? 2 : 0);
+  else external += (g.fixed >= 2 ? -3 : 1);
+
+  // Uncertainty: favors flexibility, punishes integration
+  if(env.uncertainty === "HIGH") external += (g.flex >= 2 ? 5 : g.flex === 1 ? 1 : -6);
+  else external += (g.integ >= 5 ? 2 : 1);
+
+  // Shock: apply contextual benefit/risk tilt
+  if(env.shock.type === "BENEFIT") {
+    // benefits often reward control / scheduling / quality
+    external += (g.integ >= 5 ? 5 : g.integ >= 3 ? 2 : -2);
+  } else {
+    // risks often punish fixed costs/rigidity/antitrust
+    external += (g.fixed >= 2 ? -5 : g.fixed === 1 ? -2 : 1);
+    if(env.shock.title.toLowerCase().includes("antitrust")) external += (choiceKey === "MAKE" ? -4 : choiceKey === "JV" ? -2 : 0);
+  }
+
+  // Internal organizational costs: bureaucracy, weak incentives, rigidity, soft budget constraints
+  let internal = 0;
+
+  // Coordination/bureaucracy cost increases with integration
+  internal -= g.coord; // -0 to -5
+
+  // Weak incentives for internal suppliers: more integration → more cost creep / less discipline
+  // Most severe when uncertainty is low (they get complacent) OR when scale grows (frequency high)
+  if(g.integ >= 5) internal -= (env.frequency === "HIGH" ? 3 : 1);
+  if(g.integ >= 5 && env.uncertainty === "HIGH") internal -= 2; // inertia / sunk-cost bias
+
+  // Flexibility penalty under high uncertainty
+  if(env.uncertainty === "HIGH") internal -= (g.flex === 0 ? 5 : g.flex === 1 ? 2 : 0);
+
+  // Contracting/admin cost for hybrids (alliances/JV): monitoring + conflict
+  if(choiceKey === "SA" || choiceKey === "EA" || choiceKey === "JV") internal -= 2;
+
+  // Market procurement hassle under high opportunism (monitoring, renegotiation)
+  if(env.opportunism === "HIGH" && (choiceKey === "BUY" || choiceKey === "STC" || choiceKey === "LTC")) internal -= 2;
+
+  // Scale penalty: high fixed cost structures suffer more when demand drops
+  if(env.shock.type === "RISK" && env.shock.title === "Demand drop") internal -= (g.fixed >= 2 ? 4 : 0);
+
+  // Net score for round
+  const net = external + internal;
+
+  // Create a short diagnosis
+  const diag = buildDiagnosis(choiceKey, env, external, internal);
+
+  return { external, internal, net, diag };
+}
+
+function buildDiagnosis(choiceKey, env, external, internal){
+  const bits = [];
+  // Market failure drivers
+  if(env.assetSpecificity === "HIGH") bits.push("high asset specificity");
+  if(env.opportunism === "HIGH") bits.push("opportunism risk");
+  if(env.boundedRationality === "HIGH") bits.push("incomplete contracts");
+  if(env.uncertainty === "HIGH") bits.push("high uncertainty (flexibility matters)");
+  if(env.frequency === "HIGH") bits.push("high frequency (fixed costs amortize)");
+
+  // Governance label
+  const label = GOV[choiceKey].name;
+
+  // Interpretation
+  let verdict = "";
+  if(external + internal >= 6) verdict = "Strong fit";
+  else if(external + internal >= 1) verdict = "Mixed / trade-offs";
+  else verdict = "Weak fit";
+
+  // Point to the internal downside explicitly
+  let internalNote = "";
+  if(choiceKey === "MAKE" || choiceKey === "JV") {
+    internalNote = "Internal costs: bureaucracy/rigidity and weaker incentives can reduce efficiency.";
+  } else if(choiceKey === "SA" || choiceKey === "EA") {
+    internalNote = "Internal costs: coordination and conflict in hybrids can be substantial.";
+  } else {
+    internalNote = "Internal costs: monitoring/renegotiation can rise when contracts are stressed.";
+  }
+
+  return `${verdict} for ${label} under ${bits.join(", ")}. ${internalNote}`;
+}
+
+/** ---------- UI state ---------- */
+let isInstructor = false;
+let scenario = null;
+let currentRound = 0;
+let total = 0;
+let history = [];
+
+const $ = (id)=>document.getElementById(id);
+
+function setMode(instructor){
+  isInstructor = instructor;
+  $("instructorCard").style.display = instructor ? "block" : "none";
+  $("modePill").textContent = instructor ? "Instructor Mode" : "Student Mode";
+  $("toggleModeBtn").textContent = instructor ? "Student Mode" : "Instructor Mode";
+}
+$("toggleModeBtn").addEventListener("click", ()=> setMode(!isInstructor));
+
+$("genBtn").addEventListener("click", ()=>{
+  const rounds = Math.max(1, Math.min(8, parseInt($("rounds").value || "3", 10)));
+  const context = $("context").value;
+  const seedStr = $("seed").value;
+  const sc = generateScenario({context, rounds, seedStr});
+  $("outCode").value = b64encode(sc);
+});
+
+$("copyBtn").addEventListener("click", async ()=>{
+  const val = $("outCode").value.trim();
+  if(!val) return;
+  await navigator.clipboard.writeText(val);
+  $("copyBtn").textContent = "Copied";
+  setTimeout(()=> $("copyBtn").textContent = "Copy", 900);
+});
+
+$("loadScenarioBtn").addEventListener("click", ()=>{
+  const code = $("scenarioCode").value.trim();
+  const group = $("groupName").value.trim();
+  if(!code){ alert("Paste a scenario code first."); return; }
+  if(!group){ alert("Enter your group name."); return; }
+  try{
+    scenario = b64decode(code);
+    if(!scenario || !scenario.envPerRound) throw new Error("Bad scenario");
+    resetRun(false);
+    $("scenarioStatus").textContent = `Loaded: ${scenario.context} | Rounds: ${scenario.rounds}`;
+    $("scenarioStatus").classList.add("mono");
+    $("scenarioStatus").style.borderColor = "rgba(74,222,128,.35)";
+    $("scenarioStatus").style.color = "var(--good)";
+    $("playRoundBtn").disabled = false;
+    $("resetBtn").disabled = false;
+    $("exportBtn").disabled = false;
+    renderRoundLabel();
+    renderEnv();
+  } catch(e){
+    alert("Could not load scenario code. Make sure it is copied fully.");
+  }
+});
+
+$("playRoundBtn").addEventListener("click", ()=>{
+  if(!scenario) return;
+  if(currentRound >= scenario.rounds){ alert("All rounds completed."); return; }
+
+  currentRound += 1;
+  const env = scenario.envPerRound[currentRound-1];
+  const choiceKey = $("choice").value;
+
+  const res = scoreRound(choiceKey, env);
+  total += res.net;
+
+  history.push({ round: currentRound, choiceKey, env, ...res });
+  renderKPIs(res);
+  renderHistory();
+  renderEnv();
+  renderRoundLabel();
+
+  if(currentRound >= scenario.rounds){
+    $("playRoundBtn").disabled = true;
+    $("diagnosis").textContent = `Finished. Your total score is ${total}. Compare across groups.`;
+  }
+});
+
+$("resetBtn").addEventListener("click", ()=> resetRun(true));
+
+function resetRun(confirmUser){
+  if(confirmUser && history.length){
+    const ok = confirm("Reset your run (clears history)?");
+    if(!ok) return;
+  }
+  currentRound = 0;
+  total = 0;
+  history = [];
+  $("totalScore").textContent = "—";
+  $("roundScore").textContent = "—";
+  $("diagnosis").textContent = "—";
+  $("history").innerHTML = "";
+  $("envTags").innerHTML = "";
+  renderRoundLabel();
+}
+
+function renderRoundLabel(){
+  if(!scenario){ $("roundLabel").textContent = "—"; return; }
+  $("roundLabel").textContent = `${Math.min(currentRound+1, scenario.rounds)} / ${scenario.rounds}`;
+}
+
+function renderKPIs(res){
+  $("totalScore").textContent = total.toString();
+  $("roundScore").textContent = res.net.toString();
+  $("diagnosis").textContent = res.diag;
+}
+
+function renderEnv(){
+  if(!scenario){ $("envTags").innerHTML = ""; return; }
+  const idx = Math.min(currentRound, scenario.rounds-1);
+  const env = scenario.envPerRound[idx];
+  const tags = [];
+  tags.push(tag(`Context: ${scenario.context}`));
+  tags.push(tag(`Asset specificity: ${env.assetSpecificity}`));
+  tags.push(tag(`Uncertainty: ${env.uncertainty}`));
+  tags.push(tag(`Frequency: ${env.frequency}`));
+  tags.push(tag(`Opportunism: ${env.opportunism}`));
+  tags.push(tag(`Bounded rationality: ${env.boundedRationality}`));
+  tags.push(tag(`${env.shock.type}: ${env.shock.title}`));
+  tags.push(tag(env.shock.note, true));
+  $("envTags").innerHTML = tags.join("");
+}
+
+function tag(text, long=false){
+  return `<span class="tag ${long ? "mono" : ""}">${escapeHtml(text)}</span>`;
+}
+function escapeHtml(s){
+  return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+}
+
+function renderHistory(){
+  const rows = history.map(h=>{
+    const e = h.env;
+    const envStr = `AS:${e.assetSpecificity}, U:${e.uncertainty}, F:${e.frequency}, O:${e.opportunism}, BR:${e.boundedRationality}; ${e.shock.title}`;
+    const cls = h.net >= 4 ? "good" : h.net >= 0 ? "mid" : "bad";
+    return `<tr>
+      <td class="mono">${h.round}</td>
+      <td>${escapeHtml(GOV[h.choiceKey].name)}</td>
+      <td class="muted">${escapeHtml(envStr)}</td>
+      <td class="right mono">${h.external}</td>
+      <td class="right mono">${h.internal}</td>
+      <td class="right mono ${cls}">${h.net}</td>
+    </tr>`;
+  }).join("");
+  $("history").innerHTML = rows;
+}
+
+$("exportBtn").addEventListener("click", ()=>{
+  if(!scenario || !history.length) return;
+  const group = $("groupName").value.trim() || "Group";
+  const header = ["group","context","seed","round","choice","assetSpecificity","uncertainty","frequency","opportunism","boundedRationality","shockType","shockTitle","external","internal","net"];
+  const lines = [header.join(",")];
+  for(const h of history){
+    const e = h.env;
+    lines.push([
+      csv(group),
+      csv(scenario.context),
+      csv(scenario.seed),
+      h.round,
+      csv(GOV[h.choiceKey].name),
+      e.assetSpecificity,
+      e.uncertainty,
+      e.frequency,
+      e.opportunism,
+      e.boundedRationality,
+      csv(e.shock.type),
+      csv(e.shock.title),
+      h.external,
+      h.internal,
+      h.net
+    ].join(","));
+  }
+  const blob = new Blob([lines.join("\n")], {type:"text/csv;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `tce_game_${group.replace(/\s+/g,"_")}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+function csv(v){
+  const s = String(v ?? "");
+  if(/[",\n]/.test(s)) return `"${s.replaceAll('"','""')}"`;
+  return s;
+}
+
+// default mode
+setMode(false);
+</script>
+</body>
+</html>
